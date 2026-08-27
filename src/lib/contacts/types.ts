@@ -3,6 +3,20 @@
  * Field names stay snake_case so payloads map 1:1 onto the wire format.
  */
 
+export type AddressType = "home" | "work" | "other";
+
+export interface ContactAddress {
+  id: number;
+  type: AddressType;
+  address: string;
+  city: string | null;
+  state: string | null;
+  postal_code: string | null;
+  country: string | null;
+}
+
+export type ContactAddressInput = Omit<ContactAddress, "id">;
+
 /** `ContactRead` — a stored contact, as returned by every contact endpoint. */
 export interface Contact {
   id: number;
@@ -12,11 +26,7 @@ export interface Contact {
   phone: string | null;
   company: string | null;
   job_title: string | null;
-  address: string | null;
-  city: string | null;
-  state: string | null;
-  postal_code: string | null;
-  country: string | null;
+  addresses: ContactAddress[];
   notes: string | null;
   created_at: string;
   updated_at: string;
@@ -26,8 +36,18 @@ export interface Contact {
 /** Every editable field, i.e. `ContactCreate` / `ContactReplace`. */
 export type ContactInput = Omit<
   Contact,
-  "id" | "created_at" | "updated_at" | "full_name"
+  "id" | "created_at" | "updated_at" | "full_name" | "addresses"
+> & { addresses: ContactAddressInput[] };
+
+export type AddressFormValue = Record<
+  "type" | "address" | "city" | "state" | "postal_code" | "country",
+  string
 >;
+
+export type ContactFormValues = Omit<
+  Record<keyof ContactInput, string>,
+  "addresses"
+> & { addresses: AddressFormValue[] };
 
 /** `ContactPage` — one page of contacts plus the totals needed to paginate. */
 export interface ContactPage {
@@ -74,9 +94,9 @@ export type FormState = {
   /** Message shown above the form; used for API-level failures. */
   message?: string;
   /** Per-field messages keyed by input name. */
-  fieldErrors?: Partial<Record<keyof ContactInput, string>>;
+  fieldErrors?: Record<string, string>;
   /** Echo of the submitted values so the form survives a failed round trip. */
-  values?: Partial<Record<keyof ContactInput, string>>;
+  values?: Partial<ContactFormValues>;
 };
 
 export const EMPTY_FORM_STATE: FormState = { status: "idle" };

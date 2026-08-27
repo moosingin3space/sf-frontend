@@ -51,19 +51,28 @@ describe("jobLine", () => {
 
 describe("addressLine", () => {
   it("skips the parts that are not filled in", () => {
-    expect(addressLine(makeContact())).toBe("San Francisco, CA, USA");
+    expect(addressLine(makeContact().addresses[0])).toBe(
+      "1 Market St, San Francisco, CA, USA",
+    );
   });
 
   it("pairs the state with the postal code", () => {
     expect(
-      addressLine(makeContact({ address: "1 Market St", postal_code: "94105" })),
+      addressLine({ ...makeContact().addresses[0], postal_code: "94105" }),
     ).toBe("1 Market St, San Francisco, CA 94105, USA");
   });
 
   it("returns null when there is no address at all", () => {
     expect(
       addressLine(
-        makeContact({ city: null, state: null, country: null, postal_code: null }),
+        {
+          ...makeContact().addresses[0],
+          address: "",
+          city: null,
+          state: null,
+          country: null,
+          postal_code: null,
+        },
       ),
     ).toBeNull();
   });

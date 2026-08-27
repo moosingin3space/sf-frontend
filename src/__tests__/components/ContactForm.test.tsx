@@ -32,8 +32,105 @@ describe("ContactForm", () => {
 
     expect(screen.getByLabelText(/first name/i)).toHaveValue("Ada");
     expect(screen.getByLabelText(/^email/i)).toHaveValue("ada@example.com");
-    // Nulls become empty inputs rather than the string "null".
-    expect(screen.getByLabelText(/street address/i)).toHaveValue("");
+    expect(screen.getByLabelText(/street address/i)).toHaveValue("1 Market St");
+    expect(screen.getByLabelText(/address type/i)).toHaveValue("home");
+  });
+
+  it("adds and removes independently typed addresses", async () => {
+    renderForm(jest.fn());
+
+    expect(screen.queryByLabelText(/street address/i)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /add address/i }));
+    await userEvent.type(screen.getByLabelText(/street address/i), "42 Work Way");
+    await userEvent.selectOptions(screen.getByLabelText(/address type/i), "work");
+
+    expect(screen.getByLabelText(/street address/i)).toHaveValue("42 Work Way");
+    expect(screen.getByLabelText(/address type/i)).toHaveValue("work");
+
+    await userEvent.click(screen.getByRole("button", { name: /remove/i }));
+    expect(screen.queryByLabelText(/street address/i)).not.toBeInTheDocument();
+  });
+
+  it("keeps the correct values when an earlier address is removed", async () => {
+    renderForm(jest.fn());
+    const addButton = screen.getByRole("button", { name: /add address/i });
+
+    await userEvent.click(addButton);
+    await userEvent.type(screen.getByLabelText(/street address/i), "First St");
+    await userEvent.click(addButton);
+    await userEvent.type(screen.getAllByLabelText(/street address/i)[1], "Second St");
+    await userEvent.click(screen.getAllByRole("button", { name: /remove/i })[0]);
+
+    expect(screen.getByLabelText(/street address/i)).toHaveValue("Second St");
+  });
+
+  it("preserves address edits when the action returns an error", async () => {
+    const action = jest.fn(
+      async (_state: FormState, formData: FormData): Promise<FormState> => ({
+        status: "error",
+        message: "Please fix the highlighted fields.",
+        fieldErrors: { "addresses.0.city": "City is invalid" },
+        values: {
+          first_name: String(formData.get("first_name")),
+          last_name: String(formData.get("last_name")),
+          email: String(formData.get("email")),
+          phone: "",
+          company: "",
+          job_title: "",
+          notes: "",
+          addresses: [
+            {
+              type: String(formData.get("addresses.0.type")),
+              address: String(formData.get("addresses.0.address")),
+              city: String(formData.get("addresses.0.city")),
+              state: "",
+              postal_code: "",
+              country: "",
+            },
+          ],
+        },
+      }),
+    );
+    renderForm(action);
+
+    await userEvent.type(screen.getByLabelText(/first name/i), "Grace");
+    await userEvent.type(screen.getByLabelText(/last name/i), "Hopper");
+    await userEvent.type(screen.getByLabelText(/^email/i), "grace@example.com");
+    await userEvent.click(screen.getByRole("button", { name: /add address/i }));
+    await userEvent.type(screen.getByLabelText(/street address/i), "42 Work Way");
+    await userEvent.type(screen.getByLabelText(/^city/i), "Arlington");
+    await userEvent.click(screen.getByRole("button", { name: /create contact/i }));
+
+    expect(await screen.findByText("City is invalid")).toBeInTheDocument();
+    expect(screen.getByLabelText(/street address/i)).toHaveValue("42 Work Way");
+    expect(screen.getByLabelText(/^city/i)).toHaveValue("Arlington");
+  });
+
+  it("shows collection errors and clears stale address errors after removal", async () => {
+    const action = jest.fn(
+      async (): Promise<FormState> => ({
+        status: "error",
+        message: "Please fix the highlighted fields.",
+        fieldErrors: {
+          addresses: "A contact can have at most 20 addresses",
+          "addresses.0.address": "Street address is required",
+        },
+      }),
+    );
+    renderForm(action);
+    await userEvent.click(screen.getByRole("button", { name: /add address/i }));
+    await userEvent.click(screen.getByRole("button", { name: /create contact/i }));
+
+    expect(
+      await screen.findByText("A contact can have at most 20 addresses"),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Street address is required")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("button", { name: /remove/i }));
+    expect(
+      screen.queryByText("A contact can have at most 20 addresses"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Street address is required")).not.toBeInTheDocument();
   });
 
   it("submits the entered values to the action", async () => {

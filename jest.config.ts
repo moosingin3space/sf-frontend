@@ -72,7 +72,7 @@ export default async function jestConfig(): Promise<Config> {
   return {
     ...resolved,
     transformIgnorePatterns: [
-      `/node_modules/(?!(?:\\.pnpm/)?(${TRANSFORMED_MODULES.join('|')})/)`,
+      `/node_modules/(?!(?:(?:\\.pnpm|\\.aube)/[^/]+/node_modules/)?(${TRANSFORMED_MODULES.join('|')})/)`,
       '^.+\\.module\\.(css|sass|scss)$',
     ],
   }
