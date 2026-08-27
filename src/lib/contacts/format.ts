@@ -54,3 +54,25 @@ export function addressLine(contact: Contact): string | null {
 
   return parts.length ? parts.join(", ") : null;
 }
+
+/**
+ * Browser-facing URL for a contact's photo, or `null` when they have none.
+ *
+ * The bytes come from our own route handler (`src/app/api/contacts/[id]/photo`)
+ * rather than the backend directly, because the backend URL is server-only —
+ * see `lib/apiClient.ts`. `photo_updated_at` rides along as a cache buster so a
+ * replaced photo shows up at once even though the bytes are served with an
+ * `ETag` and a long `Cache-Control`.
+ *
+ * The trailing slash matches `trailingSlash: true` in `next.config.ts`; without
+ * it every `<img>` would spend a 308 redirect before reaching the handler.
+ */
+export function photoSrc(
+  contact: Pick<Contact, "id" | "photo_url" | "photo_updated_at">,
+): string | null {
+  if (!contact.photo_url) return null;
+
+  const stamp = Date.parse(contact.photo_updated_at ?? "");
+  const version = Number.isNaN(stamp) ? "" : `?v=${stamp}`;
+  return `/api/contacts/${contact.id}/photo/${version}`;
+}

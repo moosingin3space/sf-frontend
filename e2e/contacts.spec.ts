@@ -5,6 +5,13 @@ import { test, expect, type Page } from '@playwright/test'
  * contact (unique email per browser project + run) and cleans up after itself.
  */
 
+// A 1x1 transparent PNG. Small enough to inline, and real enough that the
+// backend's magic-byte sniffing accepts it.
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
 function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.com`
 }
@@ -95,6 +102,39 @@ test.describe('Contacts', () => {
     await page.goto(`/contacts?q=${last}`)
     await page.getByRole('link', { name: `First ${last}`, exact: true }).click()
     await deleteFromDetailPage(page, `First ${last}`)
+  })
+
+  test('uploads a photo and shows it on the detail page', async ({ page }) => {
+    const email = uniqueEmail('photo')
+    const last = `Photo${Date.now().toString().slice(-6)}`
+
+    await page.goto('/contacts/new')
+    await page.getByLabel('First name').fill('Pixel')
+    await page.getByLabel('Last name').fill(last)
+    await page.getByLabel('Email', { exact: false }).first().fill(email)
+    await page.getByLabel(/^photo/i).setInputFiles({
+      name: 'avatar.png',
+      mimeType: 'image/png',
+      buffer: TINY_PNG,
+    })
+    await page.getByRole('button', { name: 'Create contact' }).click()
+
+    await expect(
+      page.getByRole('heading', { level: 1, name: `Pixel ${last}` }),
+    ).toBeVisible()
+
+    // The avatar is an <img> served by our own proxy, not the initials bubble.
+    const avatar = page.locator('header img[src*="/photo/"]')
+    await expect(avatar).toBeVisible()
+    await expect(avatar).toHaveJSProperty('naturalWidth', 1)
+
+    // And the edit form offers to take it back off again.
+    await page.getByRole('link', { name: 'Edit' }).click()
+    await expect(page.getByLabel(/remove photo/i)).toBeVisible()
+
+    await page.goto(`/contacts?q=${last}`)
+    await page.getByRole('link', { name: `Pixel ${last}`, exact: true }).click()
+    await deleteFromDetailPage(page, `Pixel ${last}`)
   })
 
   test('validates required fields before calling the API', async ({ page }) => {

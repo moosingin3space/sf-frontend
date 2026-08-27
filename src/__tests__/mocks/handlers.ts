@@ -28,6 +28,8 @@ export function makeContact(overrides: Partial<Contact> = {}): Contact {
     created_at: "2026-08-19T17:04:53.743932Z",
     updated_at: "2026-08-19T17:04:53.743936Z",
     full_name: `${first_name} ${last_name}`,
+    photo_url: null,
+    photo_updated_at: null,
     ...overrides,
   };
 }
@@ -88,4 +90,19 @@ export const handlers = [
   }),
 
   http.delete(api("/api/v1/contacts/:id"), () => new HttpResponse(null, { status: 204 })),
+
+  http.put(api("/api/v1/contacts/:id/photo"), ({ params }) =>
+    HttpResponse.json(
+      makeContact({
+        id: Number(params.id),
+        photo_url: `/api/v1/contacts/${params.id}/photo?v=1756230000`,
+        photo_updated_at: "2026-08-26T09:00:00Z",
+      }),
+    ),
+  ),
+
+  http.delete(
+    api("/api/v1/contacts/:id/photo"),
+    () => new HttpResponse(null, { status: 204 }),
+  ),
 ];

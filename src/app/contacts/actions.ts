@@ -7,13 +7,19 @@ import {
   apiErrorMessage,
   createContact,
   deleteContact,
+  deleteContactPhoto,
   replaceContact,
+  setContactPhoto,
   toFieldErrors,
 } from "@/lib/contacts/api";
 import {
   contactInputSchema,
   formDataToValues,
+  photoFileError,
   zodFieldErrors,
+  PHOTO_TOO_LARGE_MESSAGE,
+  PHOTO_UNSUPPORTED_MESSAGE,
+  type PhotoErrorCode,
 } from "@/lib/contacts/schema";
 import type { Contact, FormState } from "@/lib/contacts/types";
 
@@ -26,6 +32,80 @@ function invalidate(contactId?: number) {
 
 const UNREACHABLE =
   "Could not reach the Contacts API. Check that the backend is running.";
+
+/**
+ * The chosen photo out of a submit, or `null` when none was picked.
+ *
+ * Duck-typed rather than `instanceof File`, for the same reason `isTimeout` in
+ * `lib/apiClient.ts` is: the value is constructed by the runtime and can belong
+ * to a different realm than this module's `File` global, where `instanceof`
+ * quietly answers false. Here that would drop the upload and report success —
+ * a silent data loss rather than a visible error.
+ *
+ * An untouched `<input type="file">` still submits, as a zero-byte file.
+ */
+function submittedFile(value: FormDataEntryValue | null): File | null {
+  if (value === null || typeof value === "string") return null;
+  const file = value as File;
+  return typeof file.arrayBuffer === "function" && file.size > 0 ? file : null;
+}
+
+interface PhotoFailure {
+  /** Short, URL-safe reason, for the redirect off the create path. */
+  code: PhotoErrorCode;
+  /** What to actually show the user when staying on the form. */
+  message: string;
+}
+
+/**
+ * Apply the photo half of a submit, once the contact itself is safely stored:
+ * upload a newly chosen file, or drop the existing one when "Remove photo" was
+ * ticked. Reports failure by returning instead of throwing, so the caller can
+ * surface it without losing what the user typed.
+ */
+async function applyPhoto(
+  saved: Contact,
+  formData: FormData,
+): Promise<PhotoFailure | null> {
+  const file = submittedFile(formData.get("photo"));
+  const wantsRemoval = formData.get("remove_photo") !== null;
+
+  try {
+    if (file) {
+      // The same guard the picker applies in the browser, for the no-JS path.
+      const rejection = photoFileError(file);
+      if (rejection) {
+        return {
+          code:
+            rejection === PHOTO_TOO_LARGE_MESSAGE ? "too-large" : "unsupported",
+          message: rejection,
+        };
+      }
+      await setContactPhoto(saved.id, file);
+    } else if (wantsRemoval && saved.photo_url) {
+      await deleteContactPhoto(saved.id);
+    }
+  } catch (error) {
+    if (error instanceof ApiUnreachableError) {
+      return { code: "unreachable", message: UNREACHABLE };
+    }
+    if (error instanceof ApiError) {
+      if (error.status === 413) {
+        return { code: "too-large", message: PHOTO_TOO_LARGE_MESSAGE };
+      }
+      if (error.status === 415) {
+        return { code: "unsupported", message: PHOTO_UNSUPPORTED_MESSAGE };
+      }
+      return {
+        code: "failed",
+        message: apiErrorMessage(error, "The photo could not be saved."),
+      };
+    }
+    throw error;
+  }
+
+  return null;
+}
 
 /**
  * Create (when `contactId` is null) or fully replace a contact.
@@ -88,8 +168,30 @@ export async function saveContactAction(
     throw error;
   }
 
+  // Before the redirect, so a failed upload can still report itself.
+  const photoError = await applyPhoto(saved, formData);
   invalidate(saved.id);
+
+  if (photoError && contactId !== null) {
+    // Editing an existing contact: the form is already bound to its id, so
+    // staying put is safe — resubmitting retries the photo against the same
+    // record. Say that the other fields did land.
+    return {
+      status: "error",
+      message: `The contact was saved, but its photo was not. ${photoError.message}`,
+      values,
+    };
+  }
+
   // Outside the try/catch: redirect() signals by throwing.
+  if (photoError) {
+    // The create path has no such luxury. The contact now exists, but this form
+    // is still bound to `contactId: null`, so resubmitting would call POST again
+    // and collide with the contact just made — a 409 the user cannot escape.
+    // Hand them the edit page for that contact instead, where a retry is a PUT.
+    redirect(`/contacts/${saved.id}/edit/?photoError=${photoError.code}`);
+  }
+
   redirect(`/contacts/${saved.id}`);
 }
 

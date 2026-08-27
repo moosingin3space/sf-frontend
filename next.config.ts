@@ -48,11 +48,28 @@ const nextConfig: NextConfig = {
   // machine on the LAN. Matched on hostname alone: ports are ignored, so this has
   // nothing to do with the backend's :8000. `localhost` and `**.localhost` are
   // already allowed by default; they are listed for the next person reading this.
-  allowedDevOrigins: ["localhost", "127.0.0.1", "192.168.0.15"],
+  // `host.containers.internal` is how the Playwright container reaches this dev
+  // server (see playwright/README.md). Without it every /_next/* request from
+  // that origin is a 403, the client bundle never arrives, and the app renders
+  // but never hydrates — which looks like a broken app, not a blocked origin.
+  allowedDevOrigins: [
+    "localhost",
+    "127.0.0.1",
+    "192.168.0.15",
+    "host.containers.internal",
+  ],
   // `/` is not a page: the app is the contacts manager. A routing-layer redirect
   // is a real 308, unlike a prerendered page that would meta-refresh the browser.
   async redirects() {
     return [{ source: "/", destination: "/contacts", permanent: true }];
+  },
+  experimental: {
+    // Server actions cap the request body at 1 MB by default, and the contact
+    // form now carries the photo file in that same POST. The backend rejects
+    // anything over 5 MiB itself (413), so allow comfortably more than that —
+    // enough for the file plus multipart overhead and the text fields — and let
+    // the API stay the authority on the real limit.
+    serverActions: { bodySizeLimit: "8mb" },
   },
   env: {
     NEXT_PUBLIC_APP_VERSION: appVersion,

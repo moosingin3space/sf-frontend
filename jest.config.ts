@@ -72,7 +72,11 @@ export default async function jestConfig(): Promise<Config> {
   return {
     ...resolved,
     transformIgnorePatterns: [
-      `/node_modules/(?!(?:\\.pnpm/)?(${TRANSFORMED_MODULES.join('|')})/)`,
+      // Package managers that use a content-addressed store (pnpm, aube) resolve
+      // to `node_modules/<store>/<pkg>@<version>/node_modules/<pkg>/…`, so the
+      // negative lookahead has to tolerate that prefix as well as a flat layout —
+      // otherwise the ESM packages above are silently left untransformed.
+      `/node_modules/(?!(?:\\.[^/]+/[^/]+/node_modules/)?(${TRANSFORMED_MODULES.join('|')})/)`,
       '^.+\\.module\\.(css|sass|scss)$',
     ],
   }
