@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import Link from "next/link";
 import { AlertCircle, Loader2 } from "lucide-react";
+import ContactPhotoField from "./ContactPhotoField";
 import Field from "@/components/ui/Field";
 import Button, { buttonClasses } from "@/components/ui/Button";
 import { CONTACT_FIELD_GROUPS } from "@/lib/contacts/schema";
@@ -36,6 +37,11 @@ function SubmitButton({ label }: { label: string }) {
  * Create/edit form. The field list comes from `CONTACT_FIELD_GROUPS`, and the
  * action is a bound server action — so a submit is a plain POST that works
  * before hydration and reports errors through `useActionState`.
+ *
+ * The photo rides along in the same submit. No `encType` is set here on purpose:
+ * React renders `multipart/form-data` itself for a form whose action is a
+ * function (and warns if you also specify one), so the un-hydrated POST already
+ * carries the file.
  */
 export default function ContactForm({
   action,
@@ -69,6 +75,8 @@ export default function ContactForm({
           <span>{state.message}</span>
         </div>
       ) : null}
+
+      <ContactPhotoField contact={contact} />
 
       {CONTACT_FIELD_GROUPS.map((group) => (
         <fieldset key={group.title} className="space-y-4">

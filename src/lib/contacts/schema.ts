@@ -225,3 +225,70 @@ export function formDataToValues(
     ]),
   ) as Record<keyof ContactInput, string>;
 }
+
+/* ------------------------------------------------------------------ */
+/* Photo — mirrors of the limits the API enforces on the upload         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The API caps uploads at 5 MiB and sniffs the real type from the file's magic
+ * bytes, so it — not this — is the authority. These mirrors exist so the user
+ * hears about an obviously wrong file before spending a round trip on it, and
+ * so the client-side check and the server-side message cannot drift apart.
+ */
+export const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+
+export const PHOTO_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+] as const;
+
+/** Value for the file input's `accept` attribute. */
+export const PHOTO_ACCEPT = PHOTO_TYPES.join(",");
+
+export const PHOTO_TOO_LARGE_MESSAGE =
+  "That image is larger than 5 MB. Choose a smaller one.";
+
+export const PHOTO_UNSUPPORTED_MESSAGE =
+  "That image type is not supported. Choose a JPEG, PNG, WebP, or GIF.";
+
+/** Why this file cannot be uploaded, or `null` when it looks fine. */
+export function photoFileError(file: File): string | null {
+  if (file.size > MAX_PHOTO_BYTES) return PHOTO_TOO_LARGE_MESSAGE;
+  if (!(PHOTO_TYPES as readonly string[]).includes(file.type)) {
+    return PHOTO_UNSUPPORTED_MESSAGE;
+  }
+  return null;
+}
+
+/**
+ * Why a photo did not attach, as a short code.
+ *
+ * When a create succeeds but its photo does not, the user is redirected to the
+ * new contact's edit page and the reason travels in the URL. It travels as one
+ * of these codes rather than as the message itself: a URL is attacker-supplied
+ * input, and a page that renders whatever text a link puts in it is a way to put
+ * words in the app's mouth. The code is looked up here or ignored.
+ */
+export const PHOTO_ERROR_MESSAGES = {
+  "too-large": PHOTO_TOO_LARGE_MESSAGE,
+  unsupported: PHOTO_UNSUPPORTED_MESSAGE,
+  unreachable:
+    "Could not reach the Contacts API, so the photo was not uploaded. Try again.",
+  failed: "The photo could not be saved.",
+} as const;
+
+export type PhotoErrorCode = keyof typeof PHOTO_ERROR_MESSAGES;
+
+/** Resolve a `?photoError=` value, or `null` if it is absent or unrecognised. */
+export function photoErrorMessage(code: string | undefined): string | null {
+  if (!code) return null;
+  // `Object.hasOwn` rather than a bare lookup: the code comes out of a URL, and
+  // `PHOTO_ERROR_MESSAGES["constructor"]` would otherwise walk the prototype
+  // chain and hand back a *function* for the page to render.
+  return Object.hasOwn(PHOTO_ERROR_MESSAGES, code)
+    ? PHOTO_ERROR_MESSAGES[code as PhotoErrorCode]
+    : null;
+}

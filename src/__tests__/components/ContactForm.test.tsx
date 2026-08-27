@@ -80,6 +80,34 @@ describe("ContactForm", () => {
     );
   });
 
+  it("renders the photo picker above the text fields", () => {
+    const { container } = renderForm(jest.fn());
+
+    const photo = screen.getByLabelText(/^photo/i);
+    expect(photo).toHaveAttribute("type", "file");
+    expect(photo).toHaveAttribute("name", "photo");
+    // Above the first text field, so the form reads top-down.
+    expect(
+      photo.compareDocumentPosition(screen.getByLabelText(/first name/i)) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(container.querySelector("form")).not.toHaveAttribute("encType");
+  });
+
+  it("only offers to remove a photo the contact actually has", () => {
+    renderForm(jest.fn(), makeContact());
+    expect(screen.queryByLabelText(/remove photo/i)).toBeNull();
+
+    renderForm(
+      jest.fn(),
+      makeContact({
+        photo_url: "/api/v1/contacts/1/photo?v=1",
+        photo_updated_at: "2026-08-26T09:00:00Z",
+      }),
+    );
+    expect(screen.getByLabelText(/remove photo/i)).toBeInTheDocument();
+  });
+
   it("links back out without submitting", () => {
     renderForm(jest.fn());
     expect(screen.getByRole("link", { name: /cancel/i })).toHaveAttribute(

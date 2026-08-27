@@ -83,7 +83,10 @@ export async function apiFetch(
   init?: RequestInit,
 ): Promise<Response> {
   const headers = new Headers(init?.headers);
-  if (init?.body && !headers.has("Content-Type")) {
+  // Only a string body is assumed to be JSON. A `FormData` body (the photo
+  // upload) has to keep the multipart Content-Type that fetch generates, because
+  // that header carries the boundary — overriding it here would corrupt the body.
+  if (typeof init?.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
   if (!headers.has("Accept")) {

@@ -2,6 +2,8 @@ import {
   CONTACT_FIELDS,
   contactInputSchema,
   formDataToValues,
+  photoErrorMessage,
+  PHOTO_ERROR_MESSAGES,
   zodFieldErrors,
 } from "@/lib/contacts/schema";
 
@@ -82,5 +84,30 @@ describe("formDataToValues", () => {
     expect(Object.keys(extracted).sort()).toEqual(
       CONTACT_FIELDS.map((field) => field.name).sort(),
     );
+  });
+});
+
+describe("photoErrorMessage", () => {
+  it.each(Object.keys(PHOTO_ERROR_MESSAGES))(
+    "resolves the %s code to its message",
+    (code) => {
+      expect(photoErrorMessage(code)).toBe(
+        PHOTO_ERROR_MESSAGES[code as keyof typeof PHOTO_ERROR_MESSAGES],
+      );
+    },
+  );
+
+  it("returns null when no code was given", () => {
+    expect(photoErrorMessage(undefined)).toBeNull();
+    expect(photoErrorMessage("")).toBeNull();
+  });
+
+  it("ignores anything it does not recognise", () => {
+    // The code arrives in a URL, so it is attacker-supplied. Only known codes
+    // resolve; arbitrary text must never reach the page.
+    expect(photoErrorMessage("Your account has been suspended")).toBeNull();
+    expect(photoErrorMessage("<img src=x onerror=alert(1)>")).toBeNull();
+    expect(photoErrorMessage("constructor")).toBeNull();
+    expect(photoErrorMessage("__proto__")).toBeNull();
   });
 });

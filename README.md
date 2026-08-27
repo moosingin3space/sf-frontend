@@ -42,8 +42,9 @@ The landing route (`/` redirects here). What to check, top to bottom:
   selector. Both write to the URL, so the state survives a reload and is
   shareable.
 - **Table** — sortable `Name` and `Email` headers (the arrow shows the active
-  column and direction), an initials avatar per row, `Job title at Company` as
-  the subtitle, and per-row pencil (edit) and trash (delete) actions.
+  column and direction), a circular avatar per row — the contact's photo when
+  they have one, their initials when they do not — `Job title at Company` as the
+  subtitle, and per-row pencil (edit) and trash (delete) actions.
 - **Footer row** — `Showing 1–3 of 3` with Previous/Next, both disabled on a
   single page.
 - **Version stamp** — `web v0.1.0 (build 2 · 8ce2dc0)` at the bottom of every
@@ -69,6 +70,24 @@ Click a row to get here. It confirms the detail read path works end to end:
 
 Hand-editing the URL to an ID that does not exist gives you the styled 404 page
 (`src/app/not-found.tsx`), not a stack trace — that is also worth a quick try.
+
+### Profile photos
+
+![The photo picker on the contact form](docs/contact-photo.png)
+
+Both contact forms open with a photo picker. Choosing a file previews it
+immediately; **Remove photo** appears only once a contact actually has one.
+JPEG, PNG, WebP, and GIF are accepted, up to 5 MB — the same limits the API
+enforces, checked here first so a bad file never costs a round trip.
+
+Photos are read through `/api/contacts/[id]/photo`, a route handler that proxies
+the API's bytes. That is deliberate: the backend URL is server-only (see
+[How it talks to the API](#how-it-talks-to-the-api)), so the browser must not
+fetch images from it directly. The proxy forwards `ETag`/`If-None-Match`, so a
+cached photo costs a revalidation rather than a re-download.
+
+A contact without a photo keeps the initials bubble, tinted from a hue derived
+from their email — nothing about that path changed.
 
 ## Scripts
 

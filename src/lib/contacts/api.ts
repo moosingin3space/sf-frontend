@@ -93,6 +93,49 @@ export async function deleteContact(id: number): Promise<void> {
   }
 }
 
+/* ------------------------------------------------------------------ */
+/* Photos                                                              */
+/* ------------------------------------------------------------------ */
+
+const photoPath = (id: number) => `${CONTACTS_PATH}/${id}/photo`;
+
+/**
+ * Upload (or replace) a contact's photo. The API answers with the whole
+ * `ContactRead`, so the caller gets the fresh `photo_url` / `photo_updated_at`
+ * without a second round trip.
+ */
+export async function setContactPhoto(id: number, file: File): Promise<Contact> {
+  const body = new FormData();
+  // The API names the part `file`; a filename is required for it to be treated
+  // as a file part at all, and some browsers submit an empty one.
+  body.append("file", file, file.name || "photo");
+
+  return apiJson<Contact>(photoPath(id), { method: "PUT", body });
+}
+
+export async function deleteContactPhoto(id: number): Promise<void> {
+  const res = await apiFetch(photoPath(id), { method: "DELETE" });
+  if (!res.ok) {
+    throw new ApiError(res.status, await res.text().catch(() => ""));
+  }
+}
+
+/**
+ * The raw photo response, handed straight to the route handler that proxies it
+ * to the browser. Unlike the helpers above this does *not* translate a non-2xx
+ * into an `ApiError`: the handler needs the upstream status (404, 304…) and the
+ * caching headers verbatim, so it gets the `Response` itself.
+ */
+export async function fetchContactPhoto(
+  id: number,
+  ifNoneMatch?: string | null,
+): Promise<Response> {
+  const headers = new Headers({ Accept: "image/*" });
+  if (ifNoneMatch) headers.set("If-None-Match", ifNoneMatch);
+
+  return apiFetch(photoPath(id), { cache: "no-store", headers });
+}
+
 export async function getHealth(): Promise<HealthResponse | null> {
   try {
     // The badge is decoration; never let it hold the page open for long.

@@ -21,12 +21,32 @@ export interface Contact {
   created_at: string;
   updated_at: string;
   full_name: string;
+  /**
+   * Backend-relative path to the photo bytes, e.g.
+   * `/api/v1/contacts/1/photo?v=1756230000`, or `null` when there is none. It is
+   * only ever a "has a photo" signal here: the browser fetches photos through
+   * our own proxy instead (see `photoSrc` in `./format.ts`).
+   */
+  photo_url: string | null;
+  /** When the photo was last written, ISO-8601 UTC. `null` when there is none. */
+  photo_updated_at: string | null;
 }
 
-/** Every editable field, i.e. `ContactCreate` / `ContactReplace`. */
+/**
+ * Every editable field, i.e. `ContactCreate` / `ContactReplace`.
+ *
+ * The photo fields are excluded deliberately: they are not form text inputs and
+ * they are not part of the contact JSON payload — the photo has its own
+ * endpoint, so the `PUT` body shape is exactly what it always was.
+ */
 export type ContactInput = Omit<
   Contact,
-  "id" | "created_at" | "updated_at" | "full_name"
+  | "id"
+  | "created_at"
+  | "updated_at"
+  | "full_name"
+  | "photo_url"
+  | "photo_updated_at"
 >;
 
 /** `ContactPage` — one page of contacts plus the totals needed to paginate. */
