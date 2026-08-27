@@ -4,8 +4,9 @@ import {
   formDataToValues,
   zodFieldErrors,
 } from "@/lib/contacts/schema";
+import type { ContactFormValues } from "@/lib/contacts/types";
 
-function values(overrides: Record<string, string> = {}) {
+function values(overrides: Partial<ContactFormValues> = {}): ContactFormValues {
   return {
     first_name: "Ada",
     last_name: "Lovelace",
@@ -13,11 +14,7 @@ function values(overrides: Record<string, string> = {}) {
     phone: "",
     company: "",
     job_title: "",
-    address: "",
-    city: "",
-    state: "",
-    postal_code: "",
-    country: "",
+    addresses: [],
     notes: "",
     ...overrides,
   };
@@ -58,12 +55,24 @@ describe("contactInputSchema", () => {
 
   it("enforces the API's length limits", () => {
     const result = contactInputSchema.safeParse(
-      values({ first_name: "a".repeat(101), postal_code: "9".repeat(21) }),
+      values({
+        first_name: "a".repeat(101),
+        addresses: [
+          {
+            type: "home",
+            address: "1 Main St",
+            city: "",
+            state: "",
+            postal_code: "9".repeat(21),
+            country: "",
+          },
+        ],
+      }),
     );
 
     expect(zodFieldErrors(result.error!)).toEqual({
       first_name: "First name must be 100 characters or fewer",
-      postal_code: "Postal code must be 20 characters or fewer",
+      "addresses.0.postal_code": "Postal code must be 20 characters or fewer",
     });
   });
 });
@@ -74,13 +83,37 @@ describe("formDataToValues", () => {
     formData.set("first_name", "Grace");
     formData.set("email", "grace@example.com");
     formData.set("ignored", "nope");
+    formData.set("addresses.0.type", "work");
+    formData.set("addresses.0.address", "1000 Navy Pentagon");
 
     const extracted = formDataToValues(formData);
 
     expect(extracted.first_name).toBe("Grace");
     expect(extracted.last_name).toBe("");
+    expect(extracted.addresses).toEqual([
+      {
+        type: "work",
+        address: "1000 Navy Pentagon",
+        city: "",
+        state: "",
+        postal_code: "",
+        country: "",
+      },
+    ]);
     expect(Object.keys(extracted).sort()).toEqual(
-      CONTACT_FIELDS.map((field) => field.name).sort(),
+      [...CONTACT_FIELDS.map((field) => field.name), "addresses"].sort(),
     );
+  });
+
+  it("bounds crafted address collections before validation", () => {
+    const formData = new FormData();
+    for (let index = 0; index < 1_000; index += 1) {
+      formData.set(`addresses.${index}.address`, `${index} Main St`);
+    }
+
+    const extracted = formDataToValues(formData);
+
+    expect(extracted.addresses).toHaveLength(21);
+    expect(contactInputSchema.safeParse(extracted).success).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import { http, HttpResponse } from "msw";
 import { apiBaseUrl } from "@/lib/apiClient";
-import type { Contact, ContactPage } from "@/lib/contacts/types";
+import type { Contact, ContactInput, ContactPage } from "@/lib/contacts/types";
 
 /** Prefix a path with the configured API base so handlers match apiClient URLs. */
 export function api(path: string): string {
@@ -19,11 +19,17 @@ export function makeContact(overrides: Partial<Contact> = {}): Contact {
     phone: "+1-415-555-0101",
     company: "Analytical Engines",
     job_title: "Mathematician",
-    address: null,
-    city: "San Francisco",
-    state: "CA",
-    postal_code: null,
-    country: "USA",
+    addresses: [
+      {
+        id: 1,
+        type: "home",
+        address: "1 Market St",
+        city: "San Francisco",
+        state: "CA",
+        postal_code: null,
+        country: "USA",
+      },
+    ],
     notes: null,
     created_at: "2026-08-19T17:04:53.743932Z",
     updated_at: "2026-08-19T17:04:53.743936Z",
@@ -34,6 +40,21 @@ export function makeContact(overrides: Partial<Contact> = {}): Contact {
 
 export function makePage(items: Contact[], total = items.length): ContactPage {
   return { items, total, limit: 25, offset: 0 };
+}
+
+function storedOverrides(input: Partial<ContactInput>): Partial<Contact> {
+  const { addresses, ...fields } = input;
+  return {
+    ...fields,
+    ...(addresses
+      ? {
+          addresses: addresses.map((address, index) => ({
+            ...address,
+            id: index + 1,
+          })),
+        }
+      : {}),
+  };
 }
 
 export const CONTACTS: Contact[] = [
@@ -78,13 +99,17 @@ export const handlers = [
   }),
 
   http.post(api("/api/v1/contacts"), async ({ request }) => {
-    const body = (await request.json()) as Partial<Contact>;
-    return HttpResponse.json(makeContact({ ...body, id: 99 }), { status: 201 });
+    const body = (await request.json()) as Partial<ContactInput>;
+    return HttpResponse.json(makeContact({ ...storedOverrides(body), id: 99 }), {
+      status: 201,
+    });
   }),
 
   http.put(api("/api/v1/contacts/:id"), async ({ request, params }) => {
-    const body = (await request.json()) as Partial<Contact>;
-    return HttpResponse.json(makeContact({ ...body, id: Number(params.id) }));
+    const body = (await request.json()) as Partial<ContactInput>;
+    return HttpResponse.json(
+      makeContact({ ...storedOverrides(body), id: Number(params.id) }),
+    );
   }),
 
   http.delete(api("/api/v1/contacts/:id"), () => new HttpResponse(null, { status: 204 })),

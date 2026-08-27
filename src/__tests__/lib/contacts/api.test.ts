@@ -24,11 +24,16 @@ const INPUT: ContactInput = {
   phone: null,
   company: null,
   job_title: null,
-  address: null,
-  city: null,
-  state: null,
-  postal_code: null,
-  country: null,
+  addresses: [
+    {
+      type: "work",
+      address: "1000 Navy Pentagon",
+      city: "Arlington",
+      state: "VA",
+      postal_code: null,
+      country: "USA",
+    },
+  ],
   notes: null,
 };
 
@@ -88,7 +93,10 @@ describe("getContact", () => {
 
 describe("createContact", () => {
   it("posts the input and returns the stored contact", async () => {
-    await expect(createContact(INPUT)).resolves.toMatchObject({ id: 99 });
+    await expect(createContact(INPUT)).resolves.toMatchObject({
+      id: 99,
+      addresses: [{ id: 1, type: "work" }],
+    });
   });
 
   it("surfaces a 409 as an ApiError", async () => {
@@ -151,6 +159,7 @@ describe("error translation", () => {
         detail: [
           { loc: ["body", "email"], msg: "value is not a valid email address" },
           { loc: ["body", "first_name"], msg: "String should have at least 1 character" },
+          { loc: ["body", "addresses", 0, "address"], msg: "Field required" },
         ],
       }),
     );
@@ -158,6 +167,7 @@ describe("error translation", () => {
     expect(toFieldErrors(error)).toEqual({
       email: "value is not a valid email address",
       first_name: "String should have at least 1 character",
+      "addresses.0.address": "Field required",
     });
   });
 
